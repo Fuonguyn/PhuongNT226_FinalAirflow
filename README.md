@@ -36,6 +36,7 @@
     CONSTRAINT_URL="https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-${PYTHON_VERSION}.txt"
     pip install "apache-airflow==${AIRFLOW_VERSION}" --constraint "${CONSTRAINT_URL}"
     pip install psycopg2-binary
+    pip install google-cloud-storage==2.14.0
   ```
 > Check version:
   <img width="400" height="100" alt="image" src="https://github.com/user-attachments/assets/80329f09-bbcc-4333-a68a-f7d3d50232f8" />
