@@ -45,11 +45,11 @@
 ` airflow db init `
 * Create user
 `airflow users create `
- ` --username admin `
- ` --firstname Phuong `
+ ` --username phuongadmin `
+ ` --firstname Phuong`
 `  --lastname NT `
 `  --role Admin `
-`  --password admin `
+`  --password admin123 `
 ` --email phuongnt7803@gmail.com`
 
 ### 4. Prepare for running the ETL
@@ -75,3 +75,4 @@
 
 <img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/9b1da725-200a-48cd-b5d6-889721ade9e0" />
 
+[This above README version is old, the new one will be update for Docker using version]
