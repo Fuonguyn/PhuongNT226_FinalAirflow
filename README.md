@@ -46,8 +46,8 @@
 * Create user
 `airflow users create `
  ` --username admin `
- ` --firstname Admin `
-`  --lastname User `
+ ` --firstname Phuong `
+`  --lastname NT `
 `  --role Admin `
 `  --password admin `
 ` --email phuongnt7803@gmail.com`
