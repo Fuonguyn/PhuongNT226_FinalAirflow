@@ -36,6 +36,7 @@
     CONSTRAINT_URL="https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-${PYTHON_VERSION}.txt"
     pip install "apache-airflow==${AIRFLOW_VERSION}" --constraint "${CONSTRAINT_URL}"
     pip install psycopg2-binary
+    pip install google-cloud-storage==2.14.0
   ```
 > Check version:
   <img width="400" height="100" alt="image" src="https://github.com/user-attachments/assets/80329f09-bbcc-4333-a68a-f7d3d50232f8" />
@@ -44,11 +45,11 @@
 ` airflow db init `
 * Create user
 `airflow users create `
- ` --username admin `
- ` --firstname Admin `
-`  --lastname User `
+ ` --username phuongadmin `
+ ` --firstname Phuong`
+`  --lastname NT `
 `  --role Admin `
-`  --password admin `
+`  --password admin123 `
 ` --email phuongnt7803@gmail.com`
 
 ### 4. Prepare for running the ETL
@@ -74,3 +75,6 @@
 
 <img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/9b1da725-200a-48cd-b5d6-889721ade9e0" />
 
+![alt text](image.png)
+
+[This above README version is old, the new one will be update for Docker using version]

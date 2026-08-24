@@ -8,8 +8,8 @@ from airflow.operators.empty import EmptyOperator
 from airflow.providers.postgres.hooks.postgres import PostgresHook
 import sql_queries 
 
-# Data path
-LOCAL_DATA_PATH = os.path.expanduser("~/airflow/data")
+#Get all JSON files
+LOCAL_DATA_PATH = "/opt/airflow/data"
 
 # Execute SQL
 def execute_sql(sql_statement: str, conn_id: str = "postgres_id"):
@@ -17,37 +17,149 @@ def execute_sql(sql_statement: str, conn_id: str = "postgres_id"):
     result = hook.run(sql_statement)
     print(f"Executed SQL: {sql_statement[:50]}... -> Result: {result}")
 
-#Get all JSON files
+# 2. Sửa lại hàm get_all_files để quét đúng mọi file .json
 def get_all_files(filepath):
     all_files = []
+    print(f"--- DANG QUET THU MUC: {filepath} ---")
+    
+    if not os.path.exists(filepath):
+        print(f"--- LOI: Thu muc {filepath} KHONG TON TAI trong Docker! ---")
+        return all_files
+
     for root, dirs, files in os.walk(filepath):
-        files = glob.glob(os.path.join(root, '*.json'))
         for f in files:
-            all_files.append(os.path.abspath(f))
+            if f.endswith('.json'):
+                full_path = os.path.join(root, f)
+                all_files.append(full_path)
+
+    print(f"--- KET QUA: Tim thấy {len(all_files)} file json ---")
     return all_files
 
 # Process avoid duplicated files
-def process_input_files(data_dir, file_ext, is_valid_record, insert_fn):
+def process_input_files(data_dir, is_valid_record, insert_fn):
     hook = PostgresHook(postgres_conn_id="postgres_id")
     conn = hook.get_conn()
     files = get_all_files(data_dir)
 
     print(f"Found {len(files)} files in {data_dir}")
     with conn.cursor() as cur:
+        # Tự động tạo bảng lưu vết file nếu chưa có
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS loaded_files (
+                file_name VARCHAR(500) PRIMARY KEY,
+                loaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
+        conn.commit()
+
         for file_path in files:
+            # Bỏ qua file ẩn rác hệ thống (.DS_Store,...)
+            if os.path.basename(file_path).startswith('.'):
+                continue
+
             cur.execute("SELECT 1 FROM loaded_files WHERE file_name = %s", (file_path,))
             if cur.fetchone():
                 print(f"Skipped (already processed): {file_path}")
                 continue
 
-            with open(file_path, 'r') as f:
-                content = f if file_ext == 'json' else f.readlines()
-                for line in content:
-                    data = json.loads(line) if isinstance(content, list) else json.load(f)
-                    if not is_valid_record(data): continue
-                    insert_fn(cur, data)
-            
-            cur.execute("INSERT INTO loaded_files (file_name) VALUES (%s)", (file_path,))
+            try:
+                with open(file_path, 'r', encoding='utf-8') as f:
+                    content = f.read().strip()
+                    if not content:
+                        continue
+                    
+                    # Parse dạng Single JSON (file trong song_data)
+                    try:
+                        data = json.loads(content)
+                        if isinstance(data, dict):
+                            if is_valid_record(data):
+                                insert_fn(cur, data)
+                        elif isinstance(data, list):
+                            for item in data:
+                                if is_valid_record(item):
+                                    insert_fn(cur, item)
+                    # Parse dạng JSON-Lines (file trong log_data)
+                    except json.JSONDecodeError:
+                        lines = content.splitlines()
+                        for line in lines:
+                            line = line.strip()
+                            if not line:
+                                continue
+                            try:
+                                data = json.loads(line)
+                                if is_valid_record(data):
+                                    insert_fn(cur, data)
+                            except json.JSONDecodeError:
+                                continue
+
+                cur.execute("INSERT INTO loaded_files (file_name) VALUES (%s)", (file_path,))
+            except Exception as e:
+                print(f"Loi khi xu ly file {file_path}: {e}")
+                continue
+
+        conn.commit()
+
+def process_input_files(data_dir, is_valid_record, insert_fn):
+    hook = PostgresHook(postgres_conn_id="postgres_id")
+    conn = hook.get_conn()
+    files = get_all_files(data_dir)
+
+    print(f"Found {len(files)} files in {data_dir}")
+    with conn.cursor() as cur:
+        # Tự động tạo bảng lưu vết file nếu chưa có
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS loaded_files (
+                file_name VARCHAR(500) PRIMARY KEY,
+                loaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
+        conn.commit()
+
+        for file_path in files:
+            # Bỏ qua file ẩn rác hệ thống (.DS_Store,...)
+            if os.path.basename(file_path).startswith('.'):
+                continue
+
+            cur.execute("SELECT 1 FROM loaded_files WHERE file_name = %s", (file_path,))
+            if cur.fetchone():
+                print(f"Skipped (already processed): {file_path}")
+                continue
+
+            try:
+                with open(file_path, 'r', encoding='utf-8') as f:
+                    content = f.read().strip()
+                    if not content:
+                        continue
+                    
+                    # Parse dạng Single JSON (file trong song_data)
+                    try:
+                        data = json.loads(content)
+                        if isinstance(data, dict):
+                            if is_valid_record(data):
+                                insert_fn(cur, data)
+                        elif isinstance(data, list):
+                            for item in data:
+                                if is_valid_record(item):
+                                    insert_fn(cur, item)
+                    # Parse dạng JSON-Lines (file trong log_data)
+                    except json.JSONDecodeError:
+                        lines = content.splitlines()
+                        for line in lines:
+                            line = line.strip()
+                            if not line:
+                                continue
+                            try:
+                                data = json.loads(line)
+                                if is_valid_record(data):
+                                    insert_fn(cur, data)
+                            except json.JSONDecodeError:
+                                continue
+
+                cur.execute("INSERT INTO loaded_files (file_name) VALUES (%s)", (file_path,))
+            except Exception as e:
+                print(f"Loi khi xu ly file {file_path}: {e}")
+                continue
+
         conn.commit()
 
 # Load data song into staging_songs
@@ -66,17 +178,18 @@ def stage_songs_to_postgres():
             data.get('duration'), data.get('year')
         ))
 
-    process_input_files(os.path.join(LOCAL_DATA_PATH, 'song_data'), 'json', is_valid_song, insert_song)
+    # Bỏ chữ 'json' thừa ở dòng dưới:
+    process_input_files(os.path.join(LOCAL_DATA_PATH, 'song_data'), is_valid_song, insert_song)
     print("Finished stage_songs_to_postgres")
 
-# Load data event into staging_events
+# Load data event
 def stage_events_to_postgres():
     def is_valid_event(data): return data.get('page') == 'NextSong'
     def insert_event(cur, data):
         cur.execute("""
             INSERT INTO staging_events (artist, auth, firstName, gender, itemInSession, lastName,
-                                        length, level, location, method, page, registration,
-                                        sessionId, song, status, ts, userAgent, userId)
+                                       length, level, location, method, page, registration,
+                                       sessionId, song, status, ts, userAgent, userId)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         """, (
             data.get('artist'), data.get('auth'),
@@ -90,7 +203,8 @@ def stage_events_to_postgres():
             data.get('userAgent'), data.get('userId')
         ))
 
-    process_input_files(os.path.join(LOCAL_DATA_PATH, 'log_data'), 'log', is_valid_event, insert_event)
+    # Bỏ chữ 'json' thừa ở dòng dưới:
+    process_input_files(os.path.join(LOCAL_DATA_PATH, 'log_data'), is_valid_event, insert_event)
     print("Finished stage_events_to_postgres")
 
 # fact & dim tables

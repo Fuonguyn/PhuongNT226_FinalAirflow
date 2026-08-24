@@ -1,0 +1,12 @@
+# Airflow core
+apache-airflow==2.9.1
+
+# PostgreSQL & Airflow Provider
+psycopg2-binary>=2.9.9
+apache-airflow-providers-postgres>=5.11.0
+
+# Google Cloud Storage
+google-cloud-storage==2.14.0
+
+# Data manipulation & Utilities
+pandas>=2.0.0
